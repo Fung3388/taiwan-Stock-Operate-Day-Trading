@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>台股當沖 SOP 紀律監控面板</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --border: #334155;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --red: #ef4444;
+    --yellow: #eab308;
+    --green: #22c55e;
+    --blue: #3b82f6;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Microsoft JhengHei", sans-serif; }
+  body { background: var(--bg); color: var(--text); margin: 0; padding: 16px; line-height: 1.5; }
+  .container { max-width: 1000px; margin: 0 auto; display: grid; gap: 16px; }
+  
+  /* 頂部時鐘與狀態列 */
+  .header { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+  .clock { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 1px; color: #38bdf8; }
+  .phase-badge { padding: 8px 16px; border-radius: 8px; font-weight: 700; font-size: 1.1rem; }
+  .status-red { background: rgba(239, 68, 68, 0.2); border: 1px solid var(--red); color: #fca5a5; }
+  .status-yellow { background: rgba(234, 179, 8, 0.2); border: 1px solid var(--yellow); color: #fde047; }
+  .status-green { background: rgba(34, 197, 94, 0.2); border: 1px solid var(--green); color: #86efac; }
+  .status-blue { background: rgba(59, 130, 246, 0.2); border: 1px solid var(--blue); color: #93c5fd; }
+
+  /* 主格線 */
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 12px 0; font-size: 1.1rem; border-bottom: 1px solid var(--border); padding-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+
+  /* 時間軸列表 */
+  .timeline-item { padding: 8px 10px; border-radius: 6px; margin-bottom: 6px; font-size: 0.9rem; border-left: 4px solid transparent; background: rgba(255,255,255,0.03); }
+  .timeline-item.active { background: rgba(56, 189, 248, 0.15); border-left-color: #38bdf8; font-weight: 600; }
+  .time-tag { color: #38bdf8; font-weight: 700; margin-right: 6px; font-variant-numeric: tabular-nums; }
+
+  /* 三關防呆勾選 */
+  .gate-item { display: flex; align-items: flex-start; gap: 10px; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 8px; margin-bottom: 8px; cursor: pointer; border: 1px solid var(--border); }
+  .gate-item input { transform: scale(1.3); margin-top: 3px; cursor: pointer; }
+  .gate-item.passed { border-color: var(--green); background: rgba(34, 197, 94, 0.1); }
+  .action-btn { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 1rem; font-weight: 700; cursor: pointer; transition: 0.2s; }
+  .btn-locked { background: #334155; color: #94a3b8; cursor: not-allowed; }
+  .btn-go { background: var(--green); color: #052e16; }
+
+  /* 表單與輸入 */
+  .input-group { margin-bottom: 10px; }
+  .input-group label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+  .input-group input, .input-group select, textarea { width: 100%; padding: 8px 10px; background: #0f172a; border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 0.95rem; }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .result-box { background: rgba(0,0,0,0.25); padding: 10px; border-radius: 8px; margin-top: 10px; font-size: 0.9rem; }
+  .highlight { font-weight: 700; color: #38bdf8; }
+  .danger { font-weight: 700; color: #f87171; }
+  .copy-btn { background: var(--blue); color: white; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-weight: 600; margin-top: 8px; }
+  .copy-btn:hover { opacity: 0.9; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- 頂部即時時間與狀態警告 -->
+  <div class="header">
+    <div>
+      <div style="font-size: 0.85rem; color: var(--muted);">台北時間 (即時同步)</div>
+      <div id="clock" class="clock">00:00:00</div>
+    </div>
+    <div id="phaseBadge" class="phase-badge status-blue">載入階段中...</div>
+  </div>
+
+  <div class="grid">
+    <!-- 左側：SOP 時間軸對照 -->
+    <div class="card">
+      <h2>⏱️ 盤中階段紀律</h2>
+      <div id="timeline">
+        <div class="timeline-item" data-start="0830" data-end="0900">
+          <span class="time-tag">08:30-09:00</span> <b>盤前標記</b><br>掃昨日漲幅前20(隔日沖/倒貨/大人)、看夜盤美股底色、調昨日9:30 5分K。
+        </div>
+        <div class="timeline-item" data-start="0900" data-end="0905">
+          <span class="time-tag">09:00-09:05</span> <b>🔴 禁手區 (首盤)</b><br>不碰滑鼠！開高&gt;3%標「有人顧」，開平低標「沒人理」。
+        </div>
+        <div class="timeline-item" data-start="0905" data-end="0915">
+          <span class="time-tag">09:05-09:15</span> <b>🔴 禁手區 (情緒單)</b><br>衝高量放大放進「等拉回清單」，衝高量縮打星號。不追高殺低。
+        </div>
+        <div class="timeline-item" data-start="0915" data-end="0930">
+          <span class="time-tag">09:15-09:30</span> <b>🟡 拉回測試篩選</b><br>漲4%拉回剩1-2%、量縮、大盤晃它強(自己強)、不破開盤低點。
+        </div>
+        <div class="timeline-item" data-start="0930" data-end="0935">
+          <span class="time-tag">09:30-09:35</span> <b>🟡 5分K分水嶺</b><br>長紅量1.5倍(等拉回多) ／ 長黑破開盤低(等反彈空) ／ 無訊號跳過。
+        </div>
+        <div class="timeline-item" data-start="0935" data-end="0940">
+          <span class="time-tag">09:35-09:40</span> <b>🟢 進場三關檢查</b><br>過三關且站回均價線才進！停損設拉回低點。
+        </div>
+        <div class="timeline-item" data-start="0940" data-end="1000">
+          <span class="time-tag">09:40-10:00</span> <b>族群確認</b><br>主流族群(抱到10:30或尾盤) ／ 無族群散戶盤(有賺就跑)。
+        </div>
+        <div class="timeline-item" data-start="1000" data-end="1330">
+          <span class="time-tag">10:00-13:30</span> <b>🔴 未進場休兵</b><br>已進場守均價線(跌破放量出)。未進場今日不做。
+        </div>
+        <div class="timeline-item" data-start="1330" data-end="1400">
+          <span class="time-tag">13:30-14:00</span> <b>五分鐘復盤</b><br>寫完三件事立刻關電腦，不找藉口。
+        </div>
+      </div>
+    </div>
+
+    <!-- 右側：進場三關防呆與風險計算 -->
+    <div style="display: grid; gap: 16px;">
+      <!-- 三關防呆 -->
+      <div class="card">
+        <h2>🛡️ 進場前最後三關 (09:35-09:40)</h2>
+        <div class="gate-item" onclick="toggleGate('g1')">
+          <input type="checkbox" id="g1" onclick="event.stopPropagation(); checkGates();">
+          <div><b>第一關：量能門檻</b><br><span style="font-size:0.85rem;color:var(--muted);">前 30 分鐘成交量 ＞ 昨日總量 40%？</span></div>
+        </div>
+        <div class="gate-item" onclick="toggleGate('g2')">
+          <input type="checkbox" id="g2" onclick="event.stopPropagation(); checkGates();">
+          <div><b>第二關：相對強度</b><br><span style="font-size:0.85rem;color:var(--muted);">確認是「自己強」，而非跟風大盤？</span></div>
+        </div>
+        <div class="gate-item" onclick="toggleGate('g3')">
+          <input type="checkbox" id="g3" onclick="event.stopPropagation(); checkGates();">
+          <div><b>第三關：拉回量縮＋均價線</b><br><span style="font-size:0.85rem;color:var(--muted);">拉回確實量縮，且已重新站回均價線？</span></div>
+        </div>
+        <button id="entryBtn" class="action-btn btn-locked" disabled>🔒 三關未全過，禁止進場</button>
+      </div>
+
+      <!-- 簡易風控試算 -->
+      <div class="card">
+        <h2>📐 單筆停損 / 停利速算</h2>
+        <div class="row-2">
+          <div class="input-group">
+            <label>預計進場價 (元)</label>
+            <input type="number" id="entryPrice" step="0.1" placeholder="例如 75.0" oninput="calcRisk()">
+          </div>
+          <div class="input-group">
+            <label>拉回低點 / 停損價</label>
+            <input type="number" id="stopPrice" step="0.1" placeholder="例如 73.5" oninput="calcRisk()">
+          </div>
+        </div>
+        <div class="row-2">
+          <div class="input-group">
+            <label>9:30 K棒高點 (參考停利)</label>
+            <input type="number" id="kHigh" step="0.1" placeholder="例如 78.0" oninput="calcRisk()">
+          </div>
+          <div class="input-group">
+            <label>預計張數</label>
+            <input type="number" id="lots" value="1" min="1" oninput="calcRisk()">
+          </div>
+        </div>
+        <div id="riskOutput" class="result-box">
+          輸入價格後自動計算價差與風報比。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部：五分鐘復盤記事 -->
+  <div class="card">
+    <h2>📝 13:30 五分鐘復盤（寫完就關電腦）</h2>
+    <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
+      <div class="input-group">
+        <label>1. 9:15-9:30 拉回量判斷 (縮/增？對嗎？)</label>
+        <textarea id="rev1" rows="2" placeholder="例：量縮，但後面沒族群走弱，看錯族群。"></textarea>
+      </div>
+      <div class="input-group">
+        <label>2. 9:30 5分K (等拉回 / 追長紅？)</label>
+        <textarea id="rev2" rows="2" placeholder="例：等拉回進場，防守清楚，沒被洗。"></textarea>
+      </div>
+      <div class="input-group">
+        <label>3. 漲幅前20名有無族群性？進的這檔在內嗎？</label>
+        <textarea id="rev3" rows="2" placeholder="例：今天AI族群齊漲，選中同族群強勢股。"></textarea>
+      </div>
+    </div>
+    <button class="copy-btn" onclick="copyReview()">📋 一鍵複製今日復盤文字</button>
+    <span id="copyMsg" style="margin-left: 10px; font-size: 0.85rem; color: var(--green);"></span>
+  </div>
+</div>
+
+<script>
+  // 即時時鐘與階段判定
+  function updateClock() {
+    const now = new Date();
+    const twTime = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Taipei" }));
+    const hh = String(twTime.getHours()).padStart(2, '0');
+    const mm = String(twTime.getMinutes()).padStart(2, '0');
+    const ss = String(twTime.getSeconds()).padStart(2, '0');
+    document.getElementById('clock').textContent = `${hh}:${mm}:${ss}`;
+
+    const hm = parseInt(hh + mm, 10);
+    const badge = document.getElementById('phaseBadge');
+    
+    // 更新時間軸高亮
+    document.querySelectorAll('.timeline-item').forEach(el => {
+      const s = parseInt(el.dataset.start, 10);
+      const e = parseInt(el.dataset.end, 10);
+      if (hm >= s && hm < e) el.classList.add('active');
+      else el.classList.remove('active');
+    });
+
+    // 更新頂部狀態燈號
+    badge.className = 'phase-badge ';
+    if (hm >= 830 && hm < 900) {
+      badge.classList.add('status-blue');
+      badge.textContent = '盤前標記中：不預測方向，標記關鍵股';
+    } else if (hm >= 900 && hm < 915) {
+      badge.classList.add('status-red');
+      badge.textContent = '🔴 禁手警告：手離開滑鼠，不追高殺低！';
+    } else if (hm >= 915 && hm < 935) {
+      badge.classList.add('status-yellow');
+      badge.textContent = '🟡 篩選與表態區：看量縮、看相對強度、等5分K';
+    } else if (hm >= 935 && hm < 940) {
+      badge.classList.add('status-green');
+      badge.textContent = '🟢 決策區：過三關、站回均價線才進場';
+    } else if (hm >= 940 && hm < 1000) {
+      badge.classList.add('status-blue');
+      badge.textContent = '族群確認區：決定抱單還是短打跑';
+    } else if (hm >= 1000 && hm < 1330) {
+      badge.classList.add('status-red');
+      badge.textContent = '10:00後：已進場守均價線 / 未進場今日休兵';
+    } else if (hm >= 1330 && hm < 1400) {
+      badge.classList.add('status-yellow');
+      badge.textContent = '盤後 5 分鐘復盤：寫完三件事就關電腦';
+    } else {
+      badge.classList.add('status-blue');
+      badge.textContent = '非當沖監控時段 (可先行預演或填寫筆記)';
+    }
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // 三關防呆邏輯
+  function toggleGate(id) {
+    const cb = document.getElementById(id);
+    cb.checked = !cb.checked;
+    checkGates();
+  }
+
+  function checkGates() {
+    const g1 = document.getElementById('g1');
+    const g2 = document.getElementById('g2');
+    const g3 = document.getElementById('g3');
+    
+    [g1, g2, g3].forEach(cb => {
+      if (cb.checked) cb.parentElement.classList.add('passed');
+      else cb.parentElement.classList.remove('passed');
+    });
+
+    const btn = document.getElementById('entryBtn');
+    if (g1.checked && g2.checked && g3.checked) {
+      btn.className = 'action-btn btn-go';
+      btn.disabled = false;
+      btn.textContent = '✅ 三關全過！確認價格後可依紀律進場';
+    } else {
+      btn.className = 'action-btn btn-locked';
+      btn.disabled = true;
+      btn.textContent = '🔒 三關未全過，禁止進場';
+    }
+  }
+
+  // 風控速算 (含粗估當沖稅費約 0.43% 參考)
+  function calcRisk() {
+    const entry = parseFloat(document.getElementById('entryPrice').value);
+    const stop = parseFloat(document.getElementById('stopPrice').value);
+    const high = parseFloat(document.getElementById('kHigh').value);
+    const lots = parseInt(document.getElementById('lots').value, 10) || 1;
+    const out = document.getElementById('riskOutput');
+
+    if (!entry || !stop) {
+      out.innerHTML = '輸入進場價與停損價後自動計算。';
+      return;
+    }
+
+    const riskPerShare = entry - stop;
+    const estCost = entry * 1000 * lots * 0.003; // 粗估稅費與折讓手續費約千分之3
+    const maxLoss = (riskPerShare * 1000 * lots) + estCost;
+
+    let html = `停損價差：<span class="danger">${riskPerShare.toFixed(2)} 元</span> ／ 預估最大虧損(含稅費)：<span class="danger">${Math.round(maxLoss).toLocaleString()} 元</span>`;
+    
+    if (high) {
+      const rewardPerShare = high - entry;
+      const rr = riskPerShare > 0 ? (rewardPerShare / riskPerShare).toFixed(2) : 0;
+      html += `<br>至 9:30 高點價差：<span class="highlight">+${rewardPerShare.toFixed(2)} 元</span> ／ 初步風報比：<span class="highlight">1 : ${rr}</span>`;
+    }
+    out.innerHTML = html;
+  }
+
+  // 複製復盤
+  function copyReview() {
+    const today = new Date().toLocaleDateString("zh-TW");
+    const r1 = document.getElementById('rev1').value || '未填寫';
+    const r2 = document.getElementById('rev2').value || '未填寫';
+    const r3 = document.getElementById('rev3').value || '未填寫';
+    const text = `【${today} 當沖5分鐘復盤】\n1. 9:15-9:30拉回量判斷：${r1}\n2. 9:30 5分K執行狀況：${r2}\n3. 族群性與選股檢核：${r3}`;
+    
+    navigator.clipboard.writeText(text).then(() => {
+      const msg = document.getElementById('copyMsg');
+      msg.textContent = '已複製！請貼至記事本並關電腦。';
+      setTimeout(() => msg.textContent = '', 3000);
+    });
+  }
+</script>
+</body>
+</html>
