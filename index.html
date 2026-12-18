@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>台股當沖 SOP 紀律監控面板 (V1+ 強弱檢視版)</title>
+<title>台股當沖 SOP 紀律監控面板 (V1+ 自動抓昨價版)</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -53,6 +53,11 @@
   .input-group input, textarea { width: 100%; padding: 7px 9px; background: #0f172a; border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 0.92rem; font-variant-numeric: tabular-nums; }
   .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .fetch-bar { display: grid; grid-template-columns: 1fr 1.2fr auto; gap: 8px; align-items: end; margin-bottom: 8px; }
+  .fetch-btn { background: #0ea5e9; color: #082f49; border: none; padding: 8px 12px; border-radius: 6px; font-weight: 700; font-size: 0.88rem; cursor: pointer; height: 35px; white-space: nowrap; }
+  .fetch-btn:hover { background: #38bdf8; }
+  .fetch-status { font-size: 0.78rem; margin-bottom: 8px; min-height: 18px; color: #94a3b8; }
+
   .result-box { background: rgba(0,0,0,0.28); padding: 10px; border-radius: 8px; margin-top: 8px; font-size: 0.88rem; border: 1px solid rgba(255,255,255,0.06); }
   .judge-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px dashed rgba(255,255,255,0.08); }
   .judge-row:last-child { border-bottom: none; }
@@ -117,21 +122,36 @@
       </div>
     </div>
 
-    <!-- 右側：新增「個股強弱檢視」 + 原本的三關防呆 + 風控速算 -->
+    <!-- 右側：自動抓昨價 + 強弱檢視 + 三關防呆 + 風控速算 -->
     <div style="display: grid; gap: 16px;">
-      <!-- 個股強弱檢視 -->
+      <!-- 個股強弱檢視（含一鍵抓昨價） -->
       <div class="card">
         <h2>
-          <span>🔍 個股強弱檢視 (昨日基準＋盤中)</span>
+          <span>🔍 個股強弱檢視 (輸入代號抓昨價)</span>
           <button class="ghost-btn" onclick="clearStockData()">清空</button>
         </h2>
+
+        <!-- 自動抓取列 -->
+        <div class="fetch-bar">
+          <div class="input-group" style="margin-bottom:0;">
+            <label>股票代號 (如 2468)</label>
+            <input type="text" id="stockCode" placeholder="2468" maxlength="6">
+          </div>
+          <div class="input-group" style="margin-bottom:0;">
+            <label>交易日期 (抓前一日)</label>
+            <input type="date" id="tradeDate">
+          </div>
+          <button class="fetch-btn" onclick="fetchPrevDayData()">抓取昨價</button>
+        </div>
+        <div id="fetchStatus" class="fetch-status">輸入代號與交易日期後，點擊「抓取昨價」自動帶入前一日開高低收量。</div>
+
         <div class="row-2">
-          <div class="input-group"><label>觀察股名稱</label><input type="text" id="stockName" placeholder="例：2468 華經" oninput="checkStrength()"></div>
-          <div class="input-group"><label>昨日總量 (張)</label><input type="number" id="yVol" placeholder="15000" oninput="checkStrength()"></div>
+          <div class="input-group"><label>觀察股名稱 (選填)</label><input type="text" id="stockName" placeholder="自動帶入或手填" oninput="checkStrength()"></div>
+          <div class="input-group"><label>昨日總量 (張)</label><input type="number" id="yVol" placeholder="自動帶入" oninput="checkStrength()"></div>
         </div>
         <div class="row-3">
-          <div class="input-group"><label>昨開</label><input type="number" step="0.05" id="yOpen" placeholder="72.0" oninput="checkStrength()"></div>
-          <div class="input-group"><label>昨高</label><input type="number" step="0.05" id="yHigh" placeholder="80.3" oninput="checkStrength()"></div>
+          <div class="input-group"><label>昨開</label><input type="number" step="0.05" id="yOpen" placeholder="開" oninput="checkStrength()"></div>
+          <div class="input-group"><label>昨高</label><input type="number" step="0.05" id="yHigh" placeholder="高" oninput="checkStrength()"></div>
           <div class="input-group"><label>昨低 / 昨收</label><div style="display:flex;gap:4px;"><input type="number" step="0.05" id="yLow" placeholder="低" oninput="checkStrength()"><input type="number" step="0.05" id="yClose" placeholder="收" oninput="checkStrength()"></div></div>
         </div>
         <div class="row-2" style="margin-bottom:8px;">
@@ -216,6 +236,16 @@
 </div>
 
 <script>
+  // 初始化日期為今日 (台北時間)
+  (function initDate() {
+    const now = new Date();
+    const tw = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Taipei" }));
+    const yyyy = tw.getFullYear();
+    const mm = String(tw.getMonth() + 1).padStart(2, '0');
+    const dd = String(tw.getDate()).padStart(2, '0');
+    document.getElementById('tradeDate').value = `${yyyy}-${mm}-${dd}`;
+  })();
+
   function updateClock() {
     const now = new Date();
     const twTime = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Taipei" }));
@@ -244,6 +274,101 @@
   }
   setInterval(updateClock, 1000);
   updateClock();
+
+  // 解析民國年日期 "115/12/17" -> "2026-12-17"
+  function parseRocDate(rocStr) {
+    const parts = rocStr.trim().split('/');
+    if (parts.length !== 3) return '';
+    const y = parseInt(parts[0], 10) + 1911;
+    return `${y}-${parts[1].padStart(2, '0')}-${parts[2].padStart(2, '0')}`;
+  }
+
+  function cleanNum(val) {
+    return parseFloat(String(val).replace(/,/g, '').replace(/--/g, '0')) || 0;
+  }
+
+  // 一鍵抓取前一個交易日的開高低收量 (TWSE 官方 API)
+  async function fetchPrevDayData() {
+    const code = document.getElementById('stockCode').value.trim();
+    const dateVal = document.getElementById('tradeDate').value;
+    const status = document.getElementById('fetchStatus');
+
+    if (!code || !dateVal) {
+      status.style.color = '#f87171';
+      status.textContent = '⚠️ 請先輸入股票代號與交易日期。';
+      return;
+    }
+
+    status.style.color = '#38bdf8';
+    status.textContent = `⏳ 正在向證交所查詢 ${code} 於 ${dateVal} 之前一交易日...`;
+
+    // 建立查詢月份清單 (若交易日為月初，多抓上一個月以防找不到前一交易日)
+    const dObj = new Date(dateVal + 'T00:00:00');
+    const curMonthStr = `${dObj.getFullYear()}${String(dObj.getMonth() + 1).padStart(2, '0')}01`;
+    const prevObj = new Date(dObj.getFullYear(), dObj.getMonth() - 1, 1);
+    const prevMonthStr = `${prevObj.getFullYear()}${String(prevObj.getMonth() + 1).padStart(2, '0')}01`;
+
+    try {
+      const fetchMonth = async (ymd) => {
+        const url = `https://www.twse.com.tw/exchangeReport/STOCK_DAY?response=json&date=${ymd}&stockNo=${encodeURIComponent(code)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return await res.json();
+      };
+
+      const dataCur = await fetchMonth(curMonthStr);
+      let rows = [];
+      let titleText = dataCur.title || '';
+
+      if (dataCur.stat === 'OK' && Array.isArray(dataCur.data)) {
+        rows = rows.concat(dataCur.data);
+      }
+      // 若當月找不到小於交易日的資料，補抓上個月
+      const hasPrevInCur = rows.some(r => parseRocDate(r[0]) < dateVal);
+      if (!hasPrevInCur) {
+        const dataPrev = await fetchMonth(prevMonthStr);
+        if (dataPrev.stat === 'OK' && Array.isArray(dataPrev.data)) {
+          rows = dataPrev.data.concat(rows);
+          if (!titleText) titleText = dataPrev.title || '';
+        }
+      }
+
+      // 過濾出交易日期「之前」的所有交易日，取最後一筆
+      const prevRows = rows.filter(r => {
+        const iso = parseRocDate(r[0]);
+        return iso && iso < dateVal;
+      });
+
+      if (prevRows.length === 0) {
+        status.style.color = '#fbbf24';
+        status.textContent = '⚠️ 找不到資料（可能是上櫃股票、代號錯誤或日期過早，請改手動填入）。';
+        return;
+      }
+
+      const last = prevRows[prevRows.length - 1];
+      const prevIso = parseRocDate(last[0]);
+      const volShares = cleanNum(last[1]);
+      const volLots = Math.round(volShares / 1000); // 股數轉張數
+      const o = cleanNum(last[3]);
+      const h = cleanNum(last[4]);
+      const l = cleanNum(last[5]);
+      const c = cleanNum(last[6]);
+
+      document.getElementById('stockName').value = titleText ? titleText.split(' ')[2] || code : code;
+      document.getElementById('yOpen').value = o;
+      document.getElementById('yHigh').value = h;
+      document.getElementById('yLow').value = l;
+      document.getElementById('yClose').value = c;
+      document.getElementById('yVol').value = volLots;
+
+      status.style.color = '#4ade80';
+      status.textContent = `✅ 已成功帶入 ${code} 前一交易日 (${prevIso}) 數據！`;
+      checkStrength();
+    } catch (err) {
+      status.style.color = '#f87171';
+      status.textContent = '⚠️ 瀏覽器擋跨域 (CORS) 或網路錯誤，無法直連證交所；可改接 Cloudflare Worker 或手動填入。';
+    }
+  }
 
   // 個股強弱檢視 + 自動連動第一關
   function checkStrength() {
@@ -298,7 +423,9 @@
   }
 
   function clearStockData() {
-    ['stockName', 'yVol', 'yOpen', 'yHigh', 'yLow', 'yClose', 'curPrice', 'curVol30'].forEach(id => document.getElementById(id).value = '');
+    ['stockCode', 'stockName', 'yVol', 'yOpen', 'yHigh', 'yLow', 'yClose', 'curPrice', 'curVol30'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('fetchStatus').textContent = '輸入代號與交易日期後，點擊「抓取昨價」自動帶入前一日開高低收量。';
+    document.getElementById('fetchStatus').style.color = '#94a3b8';
     checkStrength();
   }
 
@@ -341,7 +468,7 @@
 
   function copyReview() {
     const today = new Date().toLocaleDateString("zh-TW");
-    const name = document.getElementById('stockName').value || '未填寫';
+    const name = document.getElementById('stockName').value || document.getElementById('stockCode').value || '未填寫';
     const text = `【${today} 當沖5分鐘復盤】(${name})\n1. 9:15-9:30拉回量判斷：${document.getElementById('rev1').value || '未填寫'}\n2. 9:30 5分K執行狀況：${document.getElementById('rev2').value || '未填寫'}\n3. 族群性與選股檢核：${document.getElementById('rev3').value || '未填寫'}`;
     navigator.clipboard.writeText(text).then(() => {
       const msg = document.getElementById('copyMsg');
