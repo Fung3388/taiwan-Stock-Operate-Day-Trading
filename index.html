@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>台股當沖 SOP 智慧監控 V4 (1:3 風控精算)</title>
+<title>台股當沖 SOP 智慧監控 V5 (完整保留版)</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -40,19 +40,27 @@
   .tab-panel.active { display: grid; }
 
   .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
-  .card h2 { margin: 0 0 12px 0; font-size: 1.02rem; border-bottom: 1px solid var(--border); padding-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+  .card h2 { margin: 0 0 10px 0; font-size: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 7px; display: flex; justify-content: space-between; align-items: center; }
 
   .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   
   .field label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
-  .field input, .field select, .field textarea { width: 100%; padding: 10px; background: #0f172a; border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 1rem; font-variant-numeric: tabular-nums; }
+  .field input, .field select, .field textarea { width: 100%; padding: 9px 10px; background: #0f172a; border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 0.95rem; font-variant-numeric: tabular-nums; }
   .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--accent); }
+
+  /* 觀察標記膠囊按鈕 */
+  .chip-group { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .chip-btn { background: #0f172a; border: 1px solid var(--border); color: var(--muted); padding: 6px 10px; border-radius: 8px; font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: 0.15s; }
+  .chip-btn.on { background: rgba(56, 189, 248, 0.2); border-color: var(--accent); color: #e0f2fe; }
+  .chip-btn.on-warn { background: rgba(234, 179, 8, 0.2); border-color: var(--yellow); color: #fef08a; }
+  .chip-btn.on-bad { background: rgba(239, 68, 68, 0.2); border-color: var(--red); color: #fecaca; }
+  .chip-btn.on-ok { background: rgba(34, 197, 94, 0.2); border-color: var(--green); color: #bbf7d0; }
 
   /* 數據小卡 */
   .stat-box { background: rgba(0,0,0,0.28); border: 1px solid var(--border); border-radius: 8px; padding: 8px; text-align: center; }
   .stat-label { font-size: 0.72rem; color: var(--muted); }
-  .stat-val { font-size: 1.15rem; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .stat-val { font-size: 1.12rem; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; margin-top: 2px; }
 
   /* 即時判定結果卡 */
   .judge-box { padding: 12px; border-radius: 10px; background: rgba(0,0,0,0.3); border: 1px solid var(--border); font-size: 0.9rem; display: grid; gap: 6px; }
@@ -70,9 +78,9 @@
   .dir-btn.active-long { background: rgba(239, 68, 68, 0.2); border-color: var(--red); color: #fca5a5; }
   .dir-btn.active-short { background: rgba(34, 197, 94, 0.2); border-color: var(--green); color: #86efac; }
 
-  /* 三關勾選 */
-  .gate-item { display: flex; align-items: flex-start; gap: 10px; background: rgba(0,0,0,0.2); padding: 12px; border-radius: 10px; border: 1px solid var(--border); cursor: pointer; }
-  .gate-item input { transform: scale(1.35); margin-top: 2px; }
+  /* 檢核勾選 */
+  .gate-item { display: flex; align-items: flex-start; gap: 10px; background: rgba(0,0,0,0.2); padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); cursor: pointer; font-size: 0.88rem; }
+  .gate-item input { transform: scale(1.25); margin-top: 2px; }
   .gate-item.passed { border-color: var(--green); background: rgba(34, 197, 94, 0.12); }
 
   .btn { width: 100%; padding: 12px; border: none; border-radius: 10px; font-size: 1rem; font-weight: 700; cursor: pointer; }
@@ -85,6 +93,8 @@
   .timeline-item { padding: 10px; border-radius: 8px; margin-bottom: 6px; font-size: 0.88rem; border-left: 4px solid transparent; background: rgba(255,255,255,0.03); }
   .timeline-item.active { background: rgba(56, 189, 248, 0.15); border-left-color: var(--accent); }
   .time-tag { color: var(--accent); font-weight: 700; margin-right: 6px; }
+
+  .sub-label { font-size: 0.76rem; color: var(--muted); margin: 6px 0 4px; font-weight: 700; }
 
   /* 底部手機導覽列 */
   .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: #0b1120; border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(4, 1fr); z-index: 60; padding-bottom: env(safe-area-inset-bottom); }
@@ -109,7 +119,7 @@
 
 <div class="container">
 
-  <!-- 分頁 1：盤前建檔 -->
+  <!-- 分頁 1：盤前建檔與三大標記 -->
   <div id="tab-pre" class="tab-panel active">
     <div class="card">
       <h2>
@@ -138,21 +148,17 @@
           <input type="number" step="0.05" id="yLow" placeholder="70.5" oninput="saveSlot()">
         </div>
       </div>
-      <div class="field">
+      <div class="field" style="margin-bottom:10px;">
         <label>昨日總成交量 (張)</label>
         <input type="number" step="1" id="yVol" placeholder="例如：15000" oninput="saveSlot()">
       </div>
-    </div>
-
-    <div class="card">
-      <h2>📊 自動換算昨日基準值</h2>
-      <div class="grid-3" style="margin-bottom:10px;">
+      <div class="grid-3">
         <div class="stat-box">
-          <div class="stat-label">昨日均價(參考)</div>
+          <div class="stat-label">昨日均價</div>
           <div id="outYAvg" class="stat-val">--</div>
         </div>
         <div class="stat-box">
-          <div class="stat-label">今日40%量門檻</div>
+          <div class="stat-label">40%量門檻</div>
           <div id="outVol40" class="stat-val">--</div>
         </div>
         <div class="stat-box">
@@ -160,18 +166,49 @@
           <div id="outYRange" class="stat-val">--</div>
         </div>
       </div>
-      <div id="yMarkBox" class="judge-box">
-        <div style="color:var(--muted); text-align:center;">輸入昨日開高低收與成交量後，自動標記型態提示</div>
+    </div>
+
+    <!-- 完整保留：08:30–08:50 盤前觀察標記 -->
+    <div class="card">
+      <h2>🏷️ 08:30–08:50 盤前觀察標記</h2>
+      <div class="sub-label">08:30 昨日漲幅前20名標記（可複選）：</div>
+      <div class="chip-group">
+        <button class="chip-btn" id="mkLimitUp" onclick="toggleBool('mkLimitUp', 'on-warn')">隔日沖候選 (昨漲停)</button>
+        <button class="chip-btn" id="mkDump" onclick="toggleBool('mkDump', 'on-bad')">昨天有人倒貨 (漲>5%上影)</button>
+        <button class="chip-btn" id="mkWhale" onclick="toggleBool('mkWhale', 'on-ok')">昨天有大人 (量倍增)</button>
+      </div>
+
+      <div class="sub-label">08:45 夜盤 / 美股情緒底色（共用參考）：</div>
+      <div class="field" style="margin-bottom:8px;">
+        <select id="mood" onchange="saveSlot()">
+          <option value="">-- 選擇今日情緒底色 --</option>
+          <option value="bull">偏多（美股夜盤上漲，順勢留意拉回）</option>
+          <option value="flat">震盪（方向不明，嚴守三關）</option>
+          <option value="bear">偏空（大跌！拉回測試更兇，子彈留多一點）</option>
+        </select>
+      </div>
+
+      <div class="sub-label">08:50 昨日 9:30 那根 5 分 K 棒：</div>
+      <div class="field" style="margin-bottom:8px;">
+        <select id="y930" onchange="saveSlot()">
+          <option value="">-- 選擇昨日 9:30 型態 --</option>
+          <option value="red">長紅（今天 9:30 拿來比對量有沒有更大）</option>
+          <option value="black">長黑（今天若開高，小心昨日套牢解套賣壓）</option>
+          <option value="flat">無明顯表態</option>
+        </select>
+      </div>
+      <div id="yMarkBox" class="judge-box" style="margin-top:8px;">
+        <div style="color:var(--muted); text-align:center;">輸入昨日開高低收後，系統自動輔助判斷 K 棒型態</div>
       </div>
     </div>
   </div>
 
-  <!-- 分頁 2：盤中即時判斷 + 1:3 風控精算 -->
+  <!-- 分頁 2：盤中即時判斷 + 完整觀察檢核 + 1:3 風控 -->
   <div id="tab-live" class="tab-panel">
     <div class="card">
       <h2>⚡ 盤中即時量價判斷</h2>
-      <div id="liveStockHeader" style="font-size:0.86rem; color:var(--accent); margin-bottom:10px; font-weight:700;">目前監控：觀察股 1</div>
-      <div class="grid-2" style="margin-bottom:12px;">
+      <div id="liveStockHeader" style="font-size:0.86rem; color:var(--accent); margin-bottom:8px; font-weight:700;">目前監控：觀察股 1</div>
+      <div class="grid-2" style="margin-bottom:10px;">
         <div class="field">
           <label>目前價錢 (元)</label>
           <input type="number" step="0.05" id="curPrice" placeholder="輸入當下價" oninput="saveSlot()">
@@ -186,8 +223,42 @@
       </div>
     </div>
 
+    <!-- 完整保留：09:00–09:35 盤中觀察標記與四步測試 -->
     <div class="card">
-      <h2>🛡️ 進場前最後三關 (09:35-09:40)</h2>
+      <h2>👀 09:00–09:35 盤中觀察標記</h2>
+      <div class="sub-label">09:00–09:05 開盤第一盤 (不動滑鼠)：</div>
+      <div class="chip-group">
+        <button class="chip-btn" id="opHigh" onclick="setPair('opHigh', 'opFlat', 'on-ok')">開高 &gt;3% (有人顧)</button>
+        <button class="chip-btn" id="opFlat" onclick="setPair('opFlat', 'opHigh', 'on-bad')">開平/開低 (沒人理)</button>
+      </div>
+
+      <div class="sub-label">09:05–09:15 第一波衝高量能 (不追高)：</div>
+      <div class="chip-group">
+        <button class="chip-btn" id="wVolUp" onclick="setPair('wVolUp', 'wVolDown', 'on-ok')">量放大 → 等拉回清單</button>
+        <button class="chip-btn" id="wVolDown" onclick="setPair('wVolDown', 'wVolUp', 'on-warn')">量縮 → 打星號觀察</button>
+      </div>
+
+      <div class="sub-label">09:15–09:30 第一次拉回四步測試：</div>
+      <div style="display:grid; gap:6px; margin-bottom:10px;">
+        <div class="gate-item" onclick="toggleGate('pb1')"><input type="checkbox" id="pb1" onclick="event.stopPropagation(); saveSlot();"><span>1. 開盤漲4%以上，拉回剩 1%–2%</span></div>
+        <div class="gate-item" onclick="toggleGate('pb2')"><input type="checkbox" id="pb2" onclick="event.stopPropagation(); saveSlot();"><span>2. 拉回量萎縮 (非放量出貨)</span></div>
+        <div class="gate-item" onclick="toggleGate('pb3')"><input type="checkbox" id="pb3" onclick="event.stopPropagation(); saveSlot();"><span>3. 大盤平盤晃它穩 &gt;3% (自己強，非跟風)</span></div>
+        <div class="gate-item" onclick="toggleGate('pb4')"><input type="checkbox" id="pb4" onclick="event.stopPropagation(); saveSlot();"><span>4. 未破開盤低點 (第一道防線守住)</span></div>
+      </div>
+
+      <div class="sub-label">09:30–09:35 關鍵 5 分 K 表態：</div>
+      <div class="field">
+        <select id="k930" onchange="saveSlot()">
+          <option value="">-- 選擇 09:30 5分K 訊號 --</option>
+          <option value="long">做多：實體長紅＋量&gt;前5分1.5倍 (等拉回不破低)</option>
+          <option value="short">做空：實體長黑＋破開盤低點 (等反彈不過半)</option>
+          <option value="none">無訊號：實體短、量縮 (今天跳過)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🛡️ 09:35–09:40 進場前最後三關</h2>
       <div style="display:grid; gap:8px; margin-bottom:12px;">
         <div class="gate-item" onclick="toggleGate('g1')">
           <input type="checkbox" id="g1" onclick="event.stopPropagation(); saveSlot();">
@@ -195,17 +266,17 @@
         </div>
         <div class="gate-item" onclick="toggleGate('g2')">
           <input type="checkbox" id="g2" onclick="event.stopPropagation(); saveSlot();">
-          <div><b>第二關：自己強 vs 跟風</b><br><span style="font-size:0.8rem;color:var(--muted);">大盤平盤晃，它穩在漲幅 3% 以上</span></div>
+          <div><b>第二關：自己強 vs 跟風</b><br><span style="font-size:0.8rem;color:var(--muted);">確認是自己強，而非跟風大盤</span></div>
         </div>
         <div class="gate-item" onclick="toggleGate('g3')">
           <input type="checkbox" id="g3" onclick="event.stopPropagation(); saveSlot();">
-          <div><b>第三關：拉回量縮＋均價線</b><br><span style="font-size:0.8rem;color:var(--muted);">確認拉回量縮、未破開盤低，且站回均價線</span></div>
+          <div><b>第三關：拉回量縮＋均價線</b><br><span style="font-size:0.8rem;color:var(--muted);">拉回確實量縮，且重新站回均價線</span></div>
         </div>
       </div>
       <button id="entryBtn" class="btn btn-locked" disabled>🔒 三關未全過，禁止進場</button>
     </div>
 
-    <!-- V4 升級：1:3 風報比反推與當沖稅費精算 -->
+    <!-- V4 保留：1:3 風報比反推與當沖稅費精算 -->
     <div class="card">
       <h2>📐 1:3 風報比反推與稅費精算</h2>
       <div class="dir-toggle">
@@ -242,12 +313,12 @@
     </div>
   </div>
 
-  <!-- 分頁 3：時間軸 SOP -->
+  <!-- 分頁 3：完整時間軸 SOP -->
   <div id="tab-sop" class="tab-panel">
     <div class="card">
       <h2>⏱️ 盤中時間軸紀律</h2>
       <div id="timeline">
-        <div class="timeline-item" data-start="0830" data-end="0900"><span class="time-tag">08:30-09:00</span> <b>盤前標記</b>：掃昨日漲幅前20、看夜盤與美股底色、調昨日9:30 5分K。</div>
+        <div class="timeline-item" data-start="0830" data-end="0900"><span class="time-tag">08:30-09:00</span> <b>盤前標記</b>：掃昨日漲幅前20(隔日沖/倒貨/大人)、看夜盤美股底色、調昨日9:30 5分K。</div>
         <div class="timeline-item" data-start="0900" data-end="0905"><span class="time-tag">09:00-09:05</span> <b>🔴 禁手區(首盤)</b>：不碰滑鼠！開高&gt;3%標「有人顧」，平低標「沒人理」。</div>
         <div class="timeline-item" data-start="0905" data-end="0915"><span class="time-tag">09:05-09:15</span> <b>🔴 禁手區(情緒單)</b>：衝高量增放進「等拉回清單」，量縮打星號。</div>
         <div class="timeline-item" data-start="0915" data-end="0930"><span class="time-tag">09:15-09:30</span> <b>🟡 拉回測試</b>：開盤漲4%拉回剩1-2%、量縮、自己強、不破開盤低點。</div>
@@ -283,7 +354,6 @@
 
 </div>
 
-<!-- 底部手機切換列 -->
 <div class="bottom-nav">
   <button class="nav-btn active" onclick="switchTab('pre', this)"><span class="icon">🌅</span><span>盤前建檔</span></button>
   <button class="nav-btn" onclick="switchTab('live', this)"><span class="icon">⚡</span><span>盤中判斷</span></button>
@@ -292,47 +362,34 @@
 </div>
 
 <script>
-  const STORAGE_KEY = 'dt_sop_v4_slots';
-  const TEXT_FIELDS = ['stockName', 'yOpen', 'yClose', 'yHigh', 'yLow', 'yVol', 'curPrice', 'curVol30', 'entryPrice', 'stopPrice', 'lots', 'rrRatio', 'feeDiscount'];
+  const STORAGE_KEY = 'dt_sop_v5_slots';
+  const TEXT_FIELDS = ['stockName', 'yOpen', 'yClose', 'yHigh', 'yLow', 'yVol', 'mood', 'y930', 'k930', 'curPrice', 'curVol30', 'entryPrice', 'stopPrice', 'lots', 'rrRatio', 'feeDiscount'];
+  const BOOL_CHECKS = ['pb1', 'pb2', 'pb3', 'pb4', 'g1', 'g2', 'g3'];
+  const CHIP_IDS = ['mkLimitUp', 'mkDump', 'mkWhale', 'opHigh', 'opFlat', 'wVolUp', 'wVolDown'];
+
   let activeSlot = 0;
   let slots = [createEmptySlot(), createEmptySlot(), createEmptySlot()];
 
   function createEmptySlot() {
     return {
       stockName: '', yOpen: '', yClose: '', yHigh: '', yLow: '', yVol: '',
+      mood: '', y930: '', k930: '',
       curPrice: '', curVol30: '', entryPrice: '', stopPrice: '', lots: '1',
       rrRatio: '3', feeDiscount: '2.8', dir: 'long',
+      mkLimitUp: false, mkDump: false, mkWhale: false,
+      opHigh: false, opFlat: false, wVolUp: false, wVolDown: false,
+      pb1: false, pb2: false, pb3: false, pb4: false,
       g1: false, g2: false, g3: false
     };
   }
 
-  // 台股升降單位 (Tick Size) 對齊函式
-  function getTickSize(price) {
-    if (price < 10) return 0.01;
-    if (price < 50) return 0.05;
-    if (price < 100) return 0.1;
-    if (price < 500) return 0.5;
-    if (price < 1000) return 1;
-    return 5;
+  function getTickSize(p) { return p < 10 ? 0.01 : p < 50 ? 0.05 : p < 100 ? 0.1 : p < 500 ? 0.5 : p < 1000 ? 1 : 5; }
+  function alignTick(p) {
+    const t = getTickSize(p);
+    return parseFloat((Math.round(p / t) * t).toFixed(t < 0.1 ? 2 : t < 1 ? 1 : 0));
   }
-
-  function alignTick(price) {
-    const tick = getTickSize(price);
-    const aligned = Math.round(price / tick) * tick;
-    const dec = tick < 0.1 ? 2 : (tick < 1 ? 1 : 0);
-    return parseFloat(aligned.toFixed(dec));
-  }
-
-  // 計算單邊手續費 (最低20元)
-  function calcFee(amount, discount) {
-    const raw = amount * 0.001425 * (discount / 10);
-    return Math.max(20, Math.floor(raw));
-  }
-
-  // 計算現股當沖證交稅 (0.15%，僅賣出收)
-  function calcDayTradeTax(sellAmount) {
-    return Math.floor(sellAmount * 0.0015);
-  }
+  function calcFee(amt, disc) { return Math.max(20, Math.floor(amt * 0.001425 * (disc / 10))); }
+  function calcTax(sellAmt) { return Math.floor(sellAmt * 0.0015); }
 
   function loadAllSlots() {
     try {
@@ -364,6 +421,32 @@
     fillFormFromSlot();
   }
 
+  function toggleBool(id, cls) {
+    slots[activeSlot][id] = !slots[activeSlot][id];
+    renderChips();
+    saveSlot();
+  }
+
+  function setPair(onId, offId) {
+    const cur = !!slots[activeSlot][onId];
+    slots[activeSlot][onId] = !cur;
+    if (!cur) slots[activeSlot][offId] = false;
+    renderChips();
+    saveSlot();
+  }
+
+  function renderChips() {
+    const s = slots[activeSlot];
+    const clsMap = {
+      mkLimitUp: 'on-warn', mkDump: 'on-bad', mkWhale: 'on-ok',
+      opHigh: 'on-ok', opFlat: 'on-bad', wVolUp: 'on-ok', wVolDown: 'on-warn'
+    };
+    CHIP_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.className = 'chip-btn' + (s[id] ? ' ' + clsMap[id] : '');
+    });
+  }
+
   function setDir(dir) {
     slots[activeSlot].dir = dir;
     updateDirButtons();
@@ -379,15 +462,19 @@
   function fillFormFromSlot() {
     const s = slots[activeSlot];
     TEXT_FIELDS.forEach(id => {
-      if (s[id] !== undefined) document.getElementById(id).value = s[id];
-      else if (id === 'lots') document.getElementById(id).value = '1';
-      else if (id === 'rrRatio') document.getElementById(id).value = '3';
-      else if (id === 'feeDiscount') document.getElementById(id).value = '2.8';
-      else document.getElementById(id).value = '';
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (s[id] !== undefined) el.value = s[id];
+      else if (id === 'lots') el.value = '1';
+      else if (id === 'rrRatio') el.value = '3';
+      else if (id === 'feeDiscount') el.value = '2.8';
+      else el.value = '';
     });
-    document.getElementById('g1').checked = !!s.g1;
-    document.getElementById('g2').checked = !!s.g2;
-    document.getElementById('g3').checked = !!s.g3;
+    BOOL_CHECKS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.checked = !!s[id];
+    });
+    renderChips();
     updateDirButtons();
     runCalculations(false);
     checkGatesUI();
@@ -396,10 +483,14 @@
 
   function saveSlot() {
     const s = slots[activeSlot];
-    TEXT_FIELDS.forEach(id => { s[id] = document.getElementById(id).value; });
-    s.g1 = document.getElementById('g1').checked;
-    s.g2 = document.getElementById('g2').checked;
-    s.g3 = document.getElementById('g3').checked;
+    TEXT_FIELDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) s[id] = el.value;
+    });
+    BOOL_CHECKS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) s[id] = el.checked;
+    });
 
     const autoG1 = runCalculations(true);
     if (autoG1 !== null) {
@@ -471,45 +562,36 @@
     if (yHigh && yLow && yClose) {
       yAvg = (yHigh + yLow + yClose) / 3;
       document.getElementById('outYAvg').textContent = yAvg.toFixed(2);
-      const rangePct = ((yHigh - yLow) / yClose) * 100;
-      document.getElementById('outYRange').textContent = rangePct.toFixed(1) + '%';
+      document.getElementById('outYRange').textContent = (((yHigh - yLow) / yClose) * 100).toFixed(1) + '%';
     } else {
       document.getElementById('outYAvg').textContent = '--';
       document.getElementById('outYRange').textContent = '--';
     }
-
     document.getElementById('outVol40').textContent = yVol ? Math.round(yVol * 0.4).toLocaleString() : '--';
 
     const yMarkBox = document.getElementById('yMarkBox');
     if (yOpen && yClose && yHigh && yLow) {
-      const bodyTop = Math.max(yOpen, yClose);
-      const upperShadow = yHigh - bodyTop;
+      const upperShadow = yHigh - Math.max(yOpen, yClose);
       const bodyLen = Math.abs(yClose - yOpen);
       const isUpperLong = upperShadow > bodyLen && upperShadow / yClose > 0.02;
       const isRed = yClose >= yOpen;
       yMarkBox.innerHTML = `
         <div class="judge-row"><span>昨日K棒型態</span><span class="tag ${isRed ? 'tag-ok' : 'tag-bad'}">${isRed ? '紅K (收≥開)' : '黑K (收<開)'}</span></div>
-        <div class="judge-row"><span>上影線倒貨檢查</span><span class="tag ${isUpperLong ? 'tag-warn' : 'tag-info'}">${isUpperLong ? '⚠️ 長上影 (防倒貨壓力)' : '正常'}</span></div>
-        <div class="judge-row"><span>昨日均價公式</span><span style="font-size:0.8rem;color:var(--muted);">(高+低+收) ÷ 3</span></div>
+        <div class="judge-row"><span>上影線倒貨檢查</span><span class="tag ${isUpperLong ? 'tag-warn' : 'tag-info'}">${isUpperLong ? '⚠️ 長上影 (防倒貨)' : '正常'}</span></div>
       `;
     } else {
-      yMarkBox.innerHTML = '<div style="color:var(--muted); text-align:center;">輸入昨日開高低收與成交量後，自動標記型態提示</div>';
+      yMarkBox.innerHTML = '<div style="color:var(--muted); text-align:center;">輸入昨日開高低收後，系統自動輔助判斷 K 棒型態</div>';
     }
 
     const liveBox = document.getElementById('liveJudgeBox');
-    let rows = [];
-    let autoG1 = null;
+    let rows = [], autoG1 = null;
 
     if (curVol30 && yVol) {
       const ratio = (curVol30 / yVol) * 100;
       const pass = ratio >= 40;
       autoG1 = pass;
-      rows.push(`<div class="judge-row">
-        <span>前30分量能占比</span>
-        <span class="tag ${pass ? 'tag-ok' : 'tag-bad'}">${ratio.toFixed(1)}% ${pass ? '✅ 達標(≥40%)' : '❌ 不足(跳過)'}</span>
-      </div>`);
+      rows.push(`<div class="judge-row"><span>前30分量能占比</span><span class="tag ${pass ? 'tag-ok' : 'tag-bad'}">${ratio.toFixed(1)}% ${pass ? '✅ 達標(≥40%)' : '❌ 不足(跳過)'}</span></div>`);
     }
-
     if (curPrice && yClose) {
       const chgPct = ((curPrice - yClose) / yClose) * 100;
       const chgText = (chgPct >= 0 ? '+' : '') + chgPct.toFixed(2) + '%';
@@ -518,17 +600,12 @@
       else if (chgPct <= -2) { pTag = 'tag-bad'; pNote = '弱勢 (偏空或觀望)'; }
       rows.push(`<div class="judge-row"><span>相較昨收漲跌</span><span class="tag ${pTag}">${chgText} · ${pNote}</span></div>`);
     }
-
     if (curPrice && yAvg) {
       const aboveAvg = curPrice >= yAvg;
       rows.push(`<div class="judge-row"><span>對比昨日均價 (${yAvg.toFixed(2)})</span><span class="tag ${aboveAvg ? 'tag-ok' : 'tag-warn'}">${aboveAvg ? '站上昨均 (偏多)' : '低於昨均 (防壓)'}</span></div>`);
     }
-
-    if (curPrice && yHigh && curPrice > yHigh) {
-      rows.push(`<div class="judge-row"><span>關鍵價位</span><span class="tag tag-ok">🔥 突破昨高 (${yHigh})</span></div>`);
-    } else if (curPrice && yLow && curPrice < yLow) {
-      rows.push(`<div class="judge-row"><span>關鍵價位</span><span class="tag tag-bad">⚠️ 跌破昨低 (${yLow})</span></div>`);
-    }
+    if (curPrice && yHigh && curPrice > yHigh) rows.push(`<div class="judge-row"><span>關鍵價位</span><span class="tag tag-ok">🔥 突破昨高 (${yHigh})</span></div>`);
+    else if (curPrice && yLow && curPrice < yLow) rows.push(`<div class="judge-row"><span>關鍵價位</span><span class="tag tag-bad">⚠️ 跌破昨低 (${yLow})</span></div>`);
 
     liveBox.innerHTML = rows.length > 0 ? rows.join('') : '<div style="color:var(--muted); text-align:center;">請先填入昨日數據與當下價量</div>';
     return returnAutoG1 ? autoG1 : null;
@@ -541,8 +618,11 @@
   }
 
   function checkGatesUI() {
+    BOOL_CHECKS.forEach(id => {
+      const cb = document.getElementById(id);
+      if (cb) cb.parentElement.classList.toggle('passed', cb.checked);
+    });
     const g1 = document.getElementById('g1'), g2 = document.getElementById('g2'), g3 = document.getElementById('g3');
-    [g1, g2, g3].forEach(cb => cb.parentElement.classList.toggle('passed', cb.checked));
     const btn = document.getElementById('entryBtn');
     if (g1.checked && g2.checked && g3.checked) {
       btn.className = 'btn btn-go'; btn.disabled = false; btn.textContent = '✅ 三關全過！可依紀律進場';
@@ -551,7 +631,6 @@
     }
   }
 
-  // V4 精算風控核心
   function calcRisk() {
     const dir = slots[activeSlot].dir || 'long';
     const entry = parseFloat(document.getElementById('entryPrice').value);
@@ -573,49 +652,28 @@
       return;
     }
 
-    // 反推目標停利價並對齊台股合法檔位
-    const rawTarget = dir === 'long' ? entry + (diff * rr) : entry - (diff * rr);
-    const target = alignTick(rawTarget);
-
-    // 計算進場與停損稅費
+    const target = alignTick(dir === 'long' ? entry + (diff * rr) : entry - (diff * rr));
     const buyAmtEntry = dir === 'long' ? entry * shares : stop * shares;
     const sellAmtStop = dir === 'long' ? stop * shares : entry * shares;
-    const stopCost = calcFee(buyAmtEntry, disc) + calcFee(sellAmtStop, disc) + calcDayTradeTax(sellAmtStop);
+    const stopCost = calcFee(buyAmtEntry, disc) + calcFee(sellAmtStop, disc) + calcTax(sellAmtStop);
     const netLoss = (diff * shares) + stopCost;
 
-    // 計算進場與停利稅費
     const buyAmtTP = dir === 'long' ? entry * shares : target * shares;
     const sellAmtTP = dir === 'long' ? target * shares : entry * shares;
-    const tpCost = calcFee(buyAmtTP, disc) + calcFee(sellAmtTP, disc) + calcDayTradeTax(sellAmtTP);
+    const tpCost = calcFee(buyAmtTP, disc) + calcFee(sellAmtTP, disc) + calcTax(sellAmtTP);
     const grossGain = dir === 'long' ? (target - entry) * shares : (entry - target) * shares;
     const netGain = grossGain - tpCost;
 
-    // 保本價 (損益兩平) 概算
     const estCostRate = (0.001425 * (disc / 10) * 2) + 0.0015;
-    const breakEven = dir === 'long' ? alignTick(entry * (1 + estCostRate)) : alignTick(entry * (1 - estCostRate));
+    const breakEven = alignTick(dir === 'long' ? entry * (1 + estCostRate) : entry * (1 - estCostRate));
     const realRR = netLoss > 0 ? (netGain / netLoss).toFixed(2) : '0.00';
 
     out.innerHTML = `
-      <div class="judge-row">
-        <span>反推目標停利價 (1:${rr})</span>
-        <span class="tag tag-ok" style="font-size:0.95rem;">${target} 元</span>
-      </div>
-      <div class="judge-row">
-        <span>損益兩平保本價</span>
-        <span class="tag tag-info">${breakEven} 元</span>
-      </div>
-      <div class="judge-row">
-        <span>停損淨虧損 (含稅費 ${stopCost.toLocaleString()})</span>
-        <span class="tag tag-bad">-${Math.round(netLoss).toLocaleString()} 元</span>
-      </div>
-      <div class="judge-row">
-        <span>停利淨獲利 (含稅費 ${tpCost.toLocaleString()})</span>
-        <span class="tag tag-ok">+${Math.round(netGain).toLocaleString()} 元</span>
-      </div>
-      <div class="judge-row">
-        <span>扣除稅費後真實風報比</span>
-        <span class="tag ${parseFloat(realRR) >= rr - 0.5 ? 'tag-ok' : 'tag-warn'}">1 : ${realRR}</span>
-      </div>
+      <div class="judge-row"><span>反推目標停利價 (1:${rr})</span><span class="tag tag-ok" style="font-size:0.95rem;">${target} 元</span></div>
+      <div class="judge-row"><span>損益兩平保本價</span><span class="tag tag-info">${breakEven} 元</span></div>
+      <div class="judge-row"><span>停損淨虧損 (含稅費 ${stopCost.toLocaleString()})</span><span class="tag tag-bad">-${Math.round(netLoss).toLocaleString()} 元</span></div>
+      <div class="judge-row"><span>停利淨獲利 (含稅費 ${tpCost.toLocaleString()})</span><span class="tag tag-ok">+${Math.round(netGain).toLocaleString()} 元</span></div>
+      <div class="judge-row"><span>扣除稅費後真實風報比</span><span class="tag ${parseFloat(realRR) >= rr - 0.5 ? 'tag-ok' : 'tag-warn'}">1 : ${realRR}</span></div>
     `;
   }
 
